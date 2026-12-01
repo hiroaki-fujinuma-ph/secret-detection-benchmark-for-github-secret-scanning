@@ -200,7 +200,7 @@ check("this checker does not invoke any scanner (only git is spawned)",
 # ---- CI/CD safety --------------------------------------------------------
 gl = open(os.path.join(ROOT, ".gitlab-ci.yml"), encoding="utf-8").read()
 check("GitLab CI jobs are disabled (rules: when: never on every job)",
-      gl.count("when: never") == 2)
+      gl.count("- when: never") == 2)
 gh = open(os.path.join(ROOT, ".github/workflows/ci.yml"), encoding="utf-8").read()
 check("GitHub Actions: manual trigger only, every job guarded by if: false",
       "workflow_dispatch" in gh and not re.search(r"^\s+(push|pull_request)", gh, re.M) and gh.count("if: ${{ false }}") == 2)
