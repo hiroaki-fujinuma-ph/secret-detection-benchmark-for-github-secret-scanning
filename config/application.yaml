@@ -1,0 +1,10 @@
+app:
+  name: orders-service
+  # BENCHMARK_CASE: TN012
+  tenant_id: "76cba017-8868-5d41-baa7-69f8ba5906a2"
+smtp:
+  host: smtp.example.com
+  port: 587
+  username: orders-mailer
+  # BENCHMARK_CASE: TP013
+  password: "Sc1*L1a#Ung5iMrGEKV%EH"

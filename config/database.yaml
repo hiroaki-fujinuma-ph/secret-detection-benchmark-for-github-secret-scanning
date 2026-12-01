@@ -1,0 +1,4 @@
+database:
+  # BENCHMARK_CASE: TP011
+  url: postgresql://orders_app:7leBjcKEkyCRHqE6Yu6du7RJ@db.internal.example:5432/orders
+  pool_size: 10

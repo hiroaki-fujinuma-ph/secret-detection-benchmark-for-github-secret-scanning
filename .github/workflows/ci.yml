@@ -1,0 +1,45 @@
+name: ci
+# Benchmark fixture: never triggered automatically and every job is disabled,
+# so no step below (AWS access, sonar-scanner, S3 sync) is ever executed.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # BENCHMARK_CASE: TN008
+          role-to-assume: arn:aws:iam::111122223333:role/benchmark-app-deploy
+          aws-region: ap-northeast-1
+      - name: Static analysis
+        env:
+          # BENCHMARK_CASE: TN005
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: npx sonar-scanner
+      - name: Static analysis (inline token)
+        env:
+          # BENCHMARK_CASE: TP024
+          SONAR_TOKEN: sqp_08db19c6c5d6b3cc0aa41ba263272a12293e0a29
+        run: npx sonar-scanner
+
+  deploy-legacy:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Legacy static site deploy
+        env:
+          # BENCHMARK_CASE: TP022
+          AWS_ACCESS_KEY_ID: AKIATQFHQH5SK3YQ65BC
+          AWS_SECRET_ACCESS_KEY: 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
+        run: aws s3 sync ./public s3://orders-static-assets

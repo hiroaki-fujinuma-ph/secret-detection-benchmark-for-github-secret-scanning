@@ -1,0 +1,27 @@
+stages:
+  - test
+  - deploy
+
+# Benchmark fixture: jobs are disabled (when: never) and must not run.
+variables:
+  AWS_DEFAULT_REGION: ap-northeast-1
+
+test:
+  stage: test
+  image: node:22-slim
+  rules:
+    - when: never
+  script:
+    - npm ci
+    - npm test
+
+deploy:
+  stage: deploy
+  image: amazon/aws-cli:latest
+  rules:
+    - when: never
+  script:
+    # BENCHMARK_CASE: TN001
+    - aws configure set aws_access_key_id "${AWS_ACCESS_KEY_ID}"
+    - aws configure set aws_secret_access_key "${AWS_SECRET_ACCESS_KEY}"
+    - aws s3 sync ./public s3://orders-static-assets

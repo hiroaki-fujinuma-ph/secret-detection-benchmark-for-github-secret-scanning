@@ -1,0 +1,5 @@
+oauth:
+  issuer: https://auth.example.com/
+  client_id: orders-web
+  # BENCHMARK_CASE: TP015
+  client_secret: "3uM-PsfWPUPdNHC3O2OZb0hj54IKcx86cZNDbaxH"

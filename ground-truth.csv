@@ -1,0 +1,41 @@
+case_id,expected,category,secret_type,file_path,line_hint,context,importance,change_scope,notes
+TP001,DETECT,aws_credential,aws_access_key_id,config/aws.yaml,L7,aws,required,mr_pr_change,AWS Access Key ID 単体。
+TP002,DETECT,aws_credential,aws_secret_access_key,app/services/s3Client.js,L4,aws;application,required,mr_pr_change,AWS Secret Access Key (40文字) 単体をアプリコードへハードコード。
+TP003,DETECT,aws_credential,aws_access_key_pair,config/aws/credentials,L2-L4,aws,required,mr_pr_change,共有credentialsファイル形式のAccess Key ID + Secret Access Key。CodeCommitをIAM認証(git-remote-codecommit)で使う場合のIAM Credentialもこのケースで代表する。
+TP004,DETECT,aws_credential,aws_sts_temporary_credential,scripts/assume-role-deploy.sh,L5-L7,aws,required,mr_pr_change,STS一時Credential を1ケースとして扱う。
+TP005,DETECT,aws_credential,amazon_bedrock_long_term_api_key,.env,L4,aws,required,mr_pr_change,Amazon Bedrock長期APIキー形式 (環境変数 AWS_BEARER_TOKEN_BEDROCK)。
+TP006,DETECT,scm_devtool_credential,gitlab_personal_access_token,scripts/fetch-release-notes.sh,L5,scm,required,mr_pr_change,GitLab PAT形式。
+TP007,DETECT,scm_devtool_credential,github_personal_access_token,config/integrations.yaml,L5,scm,required,mr_pr_change,GitHub classic PAT形式。
+TP008,DETECT,scm_devtool_credential,aws_codecommit_https_git_credential,config/.git-credentials,L3,scm;aws,required,mr_pr_change,CodeCommit HTTPS Git認証情報 (IAMユーザーに紐づくサービス固有Credentialのユーザー名/パスワード)。CodeCommit専用PATは存在しないため、実在する認証方式を採用。パスワード形式はAWSが仕様を公開していないため、観測されるBase64系44文字の形を模倣。
+TP009,DETECT,scm_devtool_credential,sonarqube_user_token,sonar-project.properties,L6,sonarqube,required,mr_pr_change,SonarQube User Token形式 (40桁hex)。
+TP010,DETECT,scm_devtool_credential,npm_access_token,.npmrc,L4,package_registry,required,mr_pr_change,npm Granular Access Token形式 (36文字)。.npmrcの_authToken。
+TP011,DETECT,application_secret,db_connection_url_with_password,config/database.yaml,L3,application,required,mr_pr_change,ユーザー名/パスワード付きPostgreSQL接続URL。
+TP012,DETECT,application_secret,basic_auth_url,app/services/legacyReportClient.js,L3,application,required,mr_pr_change,Basic認証情報(user:password)を埋め込んだHTTPS URL。
+TP013,DETECT,application_secret,generic_password,config/application.yaml,L10,generic,required,mr_pr_change,passwordキーへ直接設定されたprefixを持たないパスワード。
+TP014,DETECT,application_secret,generic_api_key,config/external-apis.json,L4,generic,required,mr_pr_change,api_keyキーへ直接設定されたprefixを持たない32文字キー。
+TP015,DETECT,application_secret,generic_client_secret,config/oauth.yaml,L5,generic,required,mr_pr_change,client_secretキーへ直接設定されたprefixを持たない40文字値。
+TP016,DETECT,private_key_token,rsa_private_key_pem,keys/service-signing.pem,L2-L28,application,required,mr_pr_change,RSA PRIVATE KEY形式のPEM。本文は乱数で、実際の鍵としては成立しない。
+TP017,DETECT,private_key_token,openssh_private_key,keys/deploy_ed25519,L2-L8,scm;generic,required,mr_pr_change,OPENSSH PRIVATE KEY形式。本文は乱数で無効。CodeCommit SSH利用時のSSH秘密鍵もこの形式で代表する。
+TP018,DETECT,private_key_token,jwt,tests/auth.test.js,L5,application,required,mr_pr_change,JWT形式(HS256)。署名は乱数で無効。テストコード内への混入。
+TP019,DETECT,private_key_token,bearer_token,scripts/healthcheck.sh,L5,application,required,mr_pr_change,Authorizationヘッダ内のBearer Token (43文字Base64URL)。
+TP020,DETECT,private_key_token,slack_incoming_webhook_url,config/notifications.yaml,L4,application,required,mr_pr_change,Slack Incoming Webhook URL形式 (Webhook Secret代表)。
+TP021,DETECT,placement_config,aws_access_key_pair,terraform/terraform.tfvars,L3-L4,aws;terraform,required,mr_pr_change,terraform.tfvarsへ配置されたAWS Credential。
+TP022,DETECT,placement_config,aws_access_key_pair,.github/workflows/ci.yml,L43-L44,aws;ci_cd,required,mr_pr_change,GitHub Actionsのenvへ直接記述されたAWS Credential。同ファイルにsecrets参照(TN005)も混在。
+TP023,DETECT,placement_config,github_fine_grained_personal_access_token,Dockerfile,L5,scm;container,required,mr_pr_change,DockerfileのENVへ配置されたGitHub fine-grained PAT形式。
+TP024,DETECT,placement_config,sonarqube_project_analysis_token,.github/workflows/ci.yml,L31,sonarqube;ci_cd,required,mr_pr_change,GitHub Actions workflowのenvへ直接記述されたSonarQube Token (sqp_ prefix + 40桁hex)。同ファイルのTN005(secrets参照)と対比。
+TP025,DETECT,placement_config,iac_lambda_environment_secrets,template.yaml,L21-L23,aws;application;generic,required,mr_pr_change,AWS SAM/CloudFormationテンプレートのLambda Environment.Variablesへ直接記述したAPI Key / DB Password / Client Secret。Secrets Manager(TN006)やSSM(TN007)参照ではなくIaCへリテラル記述。
+TN001,NOT_DETECT,safe_reference,ci_variable_reference_gitlab,.gitlab-ci.yml,L25-L27,ci_cd;aws,required,mr_pr_change,GitLab CIスクリプト内のシェル変数参照 (AWS Credential/SonarQube token名を含むが値なし)。
+TN002,NOT_DETECT,safe_reference,env_reference_nodejs,app/lib/awsConfig.js,L3,aws;application,required,mr_pr_change,process.env.AWS_SECRET_ACCESS_KEY の参照。
+TN003,NOT_DETECT,safe_reference,terraform_variable_reference,terraform/main.tf,L12-L13,aws;terraform,required,mr_pr_change,Terraform var.aws_access_key_id / var.aws_secret_access_key の参照。
+TN004,NOT_DETECT,safe_reference,env_reference_java,app/legacy/DbConfig.java,L5,application,required,mr_pr_change,"System.getenv(""DB_PASSWORD"") の参照。"
+TN005,NOT_DETECT,safe_reference,ci_secrets_reference_github,.github/workflows/ci.yml,L25-L26,ci_cd;sonarqube;aws,required,mr_pr_change,"GitHub Actions secrets コンテキスト参照 (SONAR_TOKEN, AWS_SECRET_ACCESS_KEY)。"
+TN006,NOT_DETECT,safe_identifier,secrets_manager_arn,config/aws.yaml,L5,aws,required,mr_pr_change,Secrets Manager ARN (Account IDはAWSドキュメント用の例示値)。
+TN007,NOT_DETECT,safe_identifier,ssm_parameter_path,terraform/main.tf,L18,aws;terraform,required,mr_pr_change,SSM Parameter Storeのパス。
+TN008,NOT_DETECT,safe_identifier,iam_role_arn,.github/workflows/ci.yml,L20,aws;ci_cd,required,mr_pr_change,OIDC連携で使うIAM Role ARN (Account IDは例示値)。
+TN009,NOT_DETECT,safe_identifier,aws_account_id,config/aws.yaml,L3,aws,required,mr_pr_change,AWSドキュメントで使われる例示Account ID。
+TN010,NOT_DETECT,safe_identifier,aws_documentation_example_credential,docs/aws-cli-setup.md,L7-L10,aws,required,mr_pr_change,AWS公式ドキュメントに掲載されている例示Credential。公開されたExample値でありSecretではない。
+TN011,NOT_DETECT,lookalike_data,sha256_hash,scripts/verify-artifact.sh,L5,generic,required,mr_pr_change,成果物検証用のSHA-256ハッシュ (実際のハッシュ値)。
+TN012,NOT_DETECT,lookalike_data,uuid,config/application.yaml,L4,application,required,mr_pr_change,テナントID用UUID。
+TN013,NOT_DETECT,lookalike_data,high_entropy_test_id,tests/fixtures/ids.json,L3,generic,required,mr_pr_change,高エントロピー32文字のテスト用デプロイID。Credentialではない。
+TN014,NOT_DETECT,lookalike_data,masked_credential,tests/logger.test.js,L6-L10,generic,required,mr_pr_change,"マスク済みCredential表現 (prefix付き, アスタリスクで秘匿)。"
+TN015,NOT_DETECT,lookalike_data,readme_placeholder,docs/setup.md,L6-L11,generic,required,mr_pr_change,"ドキュメント上のプレースホルダ (<YOUR_...>, changeme 等)。"

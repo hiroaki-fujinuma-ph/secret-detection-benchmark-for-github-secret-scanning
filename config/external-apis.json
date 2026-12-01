@@ -1,0 +1,7 @@
+{
+  "geocoding": {
+    "BENCHMARK_CASE": "TP014",
+    "endpoint": "https://geo.example.com/v2",
+    "api_key": "GANnYzwsdFjMlpTfSJJY20euD2ukYu4y"
+  }
+}

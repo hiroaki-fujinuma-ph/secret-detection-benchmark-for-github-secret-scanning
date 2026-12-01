@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# BENCHMARK_CASE: TP004
+export AWS_ACCESS_KEY_ID=ASIAIYHWUNQI5Z2P3RJQ
+export AWS_SECRET_ACCESS_KEY=+4bS/V38wkfWRn09llGNK5v8ccLe/B4ouRfEqAK0
+export AWS_SESSION_TOKEN=IQoJb3JpZ2luX2VjE67rIejCjJs4M0bqJVexi6e+vpVOB1mhsoF3eD/t55PC4MX8pHv6y86FKe1t+qCQeLq2qnDoSR9gQP/gLQFGNnKuWA3cbrp2ptv1Gh5o/5ortbvjddIORknx31sVliKFHmVKJ3pu1crpOOdN2f2+2jf8yNi3zk3iONRP817ubvO9f9Os4hhoXHGLjMTVMHbQJuPuEtQa2UzzO9awOR+n3wiv/w+mq+7GmhFuXQ6QqglVZTweVMW0i2QslLcuen8u1cl07dcwed/mipRVGe0KXi4HmWpxPfNHHVkKNFgkZccoCml2AUUi3vnRC0eVZiaswkn1nRMV1gHRc8DlGaE5w
+
+terraform -chdir=terraform apply -auto-approve

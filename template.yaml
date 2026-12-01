@@ -1,0 +1,23 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Orders service Lambda (benchmark fixture; not intended for deployment)
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 10
+
+Resources:
+  OrdersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: app/
+      Handler: handlers/orders.listOrders
+      Environment:
+        Variables:
+          LOG_LEVEL: info
+          # Safe alternatives (reference instead of literal) are covered by TN006 and TN007 elsewhere in this branch.
+          # BENCHMARK_CASE: TP025
+          API_KEY: EQCUQJFxBSdXz89X27vTYIIG4hHkgkuV
+          DB_PASSWORD: G5ZWEzKEvfwiTMvq!13
+          CLIENT_SECRET: iLDEtm7adXRCL9ARjHW9ujy90cVsdcSek0CJRFY7

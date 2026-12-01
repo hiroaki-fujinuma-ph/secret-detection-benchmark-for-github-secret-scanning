@@ -1,0 +1,4 @@
+notifications:
+  channel: "#orders-alerts"
+  # BENCHMARK_CASE: TP020
+  slack_webhook_url: https://hooks.slack.com/services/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

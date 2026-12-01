@@ -1,0 +1,5 @@
+github:
+  org: example-org
+  repo: orders-service
+  # BENCHMARK_CASE: TP007
+  token: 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
