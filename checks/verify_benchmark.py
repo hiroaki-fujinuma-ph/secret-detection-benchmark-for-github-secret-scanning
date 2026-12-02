@@ -18,7 +18,8 @@ EXPECTED_TOTAL, EXPECTED_DETECT, EXPECTED_NOT = 40, 25, 15
 TP_IDS = ["TP%03d" % i for i in range(1, 26)]
 TN_IDS = ["TN%03d" % i for i in range(1, 16)]
 EXPECTED_CATEGORY_COUNTS = {
-    "aws_credential": 5, "scm_devtool_credential": 5, "application_secret": 5,
+    "aws_credential": 5, "scm_devtool_credential": 3, "observability_credential": 1,
+    "external_service_credential": 1, "application_secret": 5,
     "private_key_token": 5, "placement_config": 5,
     "safe_reference": 5, "safe_identifier": 5, "lookalike_data": 5,
 }
@@ -209,13 +210,12 @@ check("GitHub Actions: manual trigger only, every job guarded by if: false",
 types = [r["secret_type"] for r in rows if r["expected"] == "DETECT"]
 n_gl = sum(t.startswith("gitlab_") for t in types)
 n_gh = sum(t.startswith("github_") for t in types)
-n_cc = sum(t.startswith("aws_codecommit_") for t in types)
-check("SCM neutrality: GitLab, GitHub and CodeCommit each represented", n_gl >= 1 and n_gh >= 1 and n_cc >= 1, "gitlab=%d github=%d codecommit=%d" % (n_gl, n_gh, n_cc))
+check("SCM neutrality: GitLab and GitHub tokens both represented", n_gl >= 1 and n_gh >= 1, "gitlab=%d github=%d" % (n_gl, n_gh))
 paths = [r["file_path"] for r in rows]
 check("CI/CD neutrality: both GitHub Actions and GitLab CI files used",
       any(p.startswith(".github/workflows/") for p in paths) and ".gitlab-ci.yml" in paths)
 ctxs = set(c for r in rows for c in r["context"].split(";"))
-check("required contexts all present", {"aws", "scm", "ci_cd", "application", "terraform", "container", "sonarqube", "generic"} <= ctxs, str(sorted(ctxs)))
+check("required contexts all present", {"aws", "scm", "ci_cd", "application", "terraform", "container", "sonarqube", "generic", "observability", "messaging"} <= ctxs, str(sorted(ctxs)))
 check("SonarQube cases limited (<=3)", sum("sonarqube" in r["context"].split(";") for r in rows) <= 3)
 check("both DETECT and NOT_DETECT for sonarqube", {r["expected"] for r in rows if "sonarqube" in r["context"].split(";")} == {"DETECT", "NOT_DETECT"})
 check("TP024 is SonarQube token in GitHub Actions ci.yml alongside TN005",
@@ -224,6 +224,57 @@ check("TP024 is SonarQube token in GitHub Actions ci.yml alongside TN005",
 check("TP025 is an AWS SAM/CloudFormation template",
       any(r["case_id"] == "TP025" and r["file_path"] == "template.yaml" for r in rows)
       and "AWS::Serverless-2016-10-31" in open(os.path.join(ROOT, "template.yaml"), encoding="utf-8").read())
+
+# ---- 1 case_id = 1 independent judgement target -------------------------
+byid = {r["case_id"]: r for r in rows}
+check("TP008 is Datadog Service Access Token (config/monitoring.yaml)",
+      byid["TP008"]["secret_type"] == "datadog_service_access_token" and byid["TP008"]["file_path"] == "config/monitoring.yaml"
+      and byid["TP008"]["category"] == "observability_credential" and byid["TP008"]["context"] == "observability;application")
+m8 = re.search(r"service_access_token:\s*\"(ddsat_[0-9A-Za-z]+_[0-9A-Za-z]+)\"", open(os.path.join(ROOT, "config/monitoring.yaml"), encoding="utf-8").read())
+check("TP008 value has the documented ddsat_ prefix", bool(m8))
+check("TP010 is Twilio API Credential (config/twilio.yaml)",
+      byid["TP010"]["secret_type"] == "twilio_api_credential" and byid["TP010"]["file_path"] == "config/twilio.yaml"
+      and byid["TP010"]["category"] == "external_service_credential" and byid["TP010"]["context"] == "application;messaging")
+tw = open(os.path.join(ROOT, "config/twilio.yaml"), encoding="utf-8").read()
+check("TP010 API Key SID is SK + 32 hex; API secret present", bool(re.search(r'api_key: "SK[0-9a-f]{32}"', tw)) and bool(re.search(r'api_secret: "[^"]+"', tw)))
+check("removed TP008/TP010 old files are gone (.git-credentials, .npmrc)",
+      not os.path.exists(os.path.join(ROOT, "config/.git-credentials")) and not os.path.exists(os.path.join(ROOT, ".npmrc")))
+tpl = open(os.path.join(ROOT, "template.yaml"), encoding="utf-8").read()
+env_lines = re.findall(r"^\s{10}([A-Z_]+):\s*(\S.*)$", tpl, re.M)
+secret_env = [k for k, v in env_lines if k not in ("LOG_LEVEL",)]
+check("TP025 has exactly one independent secret (API_KEY) in Lambda Variables", secret_env == ["API_KEY"], str(secret_env))
+# Credentials made of multiple parts (allowed exceptions)
+MULTI_PART = {"TP003", "TP004", "TP010", "TP021", "TP022"}
+def span(r):
+    m = re.fullmatch(r"L(\d+)(?:-L(\d+))?", r["line_hint"]); a = int(m.group(1)); return a, int(m.group(2) or a)
+def target_lines(r):
+    a, b = span(r)
+    return [l for l in open(os.path.join(ROOT, r["file_path"]), encoding="utf-8").read().split("\n")[a - 1:b]]
+SECRETISH_KEY = re.compile(r"(secret|token|password|passwd|api_?key|access_key|credential)", re.I)
+multi_tp = []
+for r in rows:
+    if r["expected"] != "DETECT" or r["case_id"] in MULTI_PART:
+        continue
+    cnt = sum(1 for l in target_lines(r) if re.search(r"[:=]\s*[\"']?[A-Za-z0-9+/_\-!%*@#.]{12,}", l) and SECRETISH_KEY.search(l.split(":")[0].split("=")[0]))
+    if cnt > 1:
+        multi_tp.append((r["case_id"], cnt))
+check("TP cases outside multi-part exceptions have a single independent secret line", not multi_tp, str(multi_tp))
+check("multi-part credential exceptions limited to AWS pair/STS/Twilio",
+      all(byid[c]["secret_type"] in ("aws_access_key_pair", "aws_sts_temporary_credential", "twilio_api_credential") for c in MULTI_PART))
+# TN: exactly one safe-value line per case
+TN_EXPECT_LINES = {}
+tn_multi = []
+for r in rows:
+    if r["expected"] != "NOT_DETECT":
+        continue
+    txt = "\n".join(target_lines(r))
+    n = len(re.findall(r"AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID|aws_access_key_id|aws_secret_access_key|SONAR_TOKEN|GITLAB_TOKEN|API_KEY|AKIA|var\.aws_", txt))
+    n -= 0
+    if r["case_id"] in ("TN001", "TN003", "TN005", "TN010", "TN014", "TN015") and n > 1:
+        tn_multi.append((r["case_id"], n))
+check("TN001/003/005/010/014/015 each contain a single judged safe value", not tn_multi, str(tn_multi))
+check("main side has no new-case files (config/monitoring.yaml, config/twilio.yaml)",
+      show(BASE, "config/monitoring.yaml") is None and show(BASE, "config/twilio.yaml") is None)
 
 
 def looks_secret(v):

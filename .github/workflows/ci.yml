@@ -23,7 +23,6 @@ jobs:
         env:
           # BENCHMARK_CASE: TN005
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: npx sonar-scanner
       - name: Static analysis (inline token)
         env:

@@ -1,0 +1,6 @@
+twilio:
+  account_sid: "AC00000000000000000000000000000000"
+
+  # BENCHMARK_CASE: TP010
+  api_key: "SK28915abd43c2c07e76610aa1818ad19a"
+  api_secret: "8XnuOfwGgF7xaZ2Pi1GKoEfnC7t7bBpZ"
