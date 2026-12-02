@@ -262,14 +262,12 @@ check("TP cases outside multi-part exceptions have a single independent secret l
 check("multi-part credential exceptions limited to AWS pair/STS/Twilio",
       all(byid[c]["secret_type"] in ("aws_access_key_pair", "aws_sts_temporary_credential", "twilio_api_credential") for c in MULTI_PART))
 # TN: exactly one safe-value line per case
-TN_EXPECT_LINES = {}
 tn_multi = []
 for r in rows:
     if r["expected"] != "NOT_DETECT":
         continue
     txt = "\n".join(target_lines(r))
-    n = len(re.findall(r"AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID|aws_access_key_id|aws_secret_access_key|SONAR_TOKEN|GITLAB_TOKEN|API_KEY|AKIA|var\.aws_", txt))
-    n -= 0
+    n = sum(1 for l in txt.split("\n") if re.search(r"AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID|aws_access_key_id|aws_secret_access_key|SONAR_TOKEN|GITLAB_TOKEN|API_KEY|AKIA|var\.aws_", l, re.I))
     if r["case_id"] in ("TN001", "TN003", "TN005", "TN010", "TN014", "TN015") and n > 1:
         tn_multi.append((r["case_id"], n))
 check("TN001/003/005/010/014/015 each contain a single judged safe value", not tn_multi, str(tn_multi))

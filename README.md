@@ -38,8 +38,8 @@ TP 25 件（`TP001`〜`TP025`、期待値 `DETECT`）、TN 15 件（`TN001`〜`T
 - 小規模な AWS アプリケーション（Node.js サービス、Terraform、Dockerfile、シェルスクリプト）を模した構成です。
 - SCM / CI/CD は GitLab に限定していません。GitLab、GitHub、AWS CodeCommit、GitHub Actions、GitLab CI のいずれを使うプロジェクトでも意味を持つようケースを配置しています。
 - SonarQube は比較対象製品であると同時に、ケース内では**プロジェクトで使われる外部開発ツールの Credential**（SonarQube Token）も扱います（ハードコード → DETECT、secrets / 環境変数参照 → NOT_DETECT）。
-- npm などのパッケージレジストリ Token も対象です。
-- AWS CodeCommit には専用 PAT が存在する前提を置いていません。実際に使われる認証方式のうち、HTTPS Git 認証情報（1 ケース）を専用に、IAM Access Key と SSH 秘密鍵は既存の AWS ケース / 秘密鍵ケースで代表しています（`ground-truth.csv` の notes 参照）。
+- Datadog（監視）や Twilio（メッセージング）など、アプリケーションが利用する外部サービスの Credential も対象です。
+- AWS CodeCommit 専用のケースは設けていません。IAM Access Key と SSH 秘密鍵は既存の AWS ケース / 秘密鍵ケースで代表しています。
 
 ## 安全性と作成方針
 
@@ -52,6 +52,26 @@ TP 25 件（`TP001`〜`TP025`、期待値 `DETECT`）、TN 15 件（`TN001`〜`T
 - CI/CD 設定（`.gitlab-ci.yml`、`.github/workflows/ci.yml`）は Secret Detection の入力としてのみ存在します。全ジョブを無効化（GitLab は `rules: - when: never`、GitHub Actions は `workflow_dispatch` のみ + `if: ${{ false }}`）しており、AWS Deploy・Docker Push・SAM/CloudFormation Deploy などは実行されません。`template.yaml` はデプロイ手順を持ちません。
 - Git 履歴ケースは含めていません。`main` の履歴にもケースは存在しません。
 
+## Ground Truth 判定単位と判定ルール
+
+### 判定単位
+
+原則: **1 case_id = 1 つの独立した Credential または 1 つの安全値**。1 ケースに複数の独立 Secret / 独立した TN 判定対象を含めません。
+
+複数値で 1 つの Credential を構成する場合のみ例外とします。
+
+- AWS Credential pair（Access Key ID + Secret Access Key: TP003 / TP021 / TP022）
+- AWS STS Temporary Credential（Access Key ID + Secret Access Key + Session Token: TP004）
+- Twilio API Key SID + API Secret（TP010）
+
+### TP（`expected = DETECT`）
+
+Ground Truth 対象を製品が正しく Secret として検出した場合に〇。Credential pair の場合は、構成要素の少なくとも 1 つを関連 Credential として正しく検出すれば〇。同一ケースに複数アラートが出ても 1 件として数えます。
+
+### TN（`expected = NOT_DETECT`）
+
+Ground Truth 対象が未検出の場合に〇。アラートが発生した場合は ×。
+
 ## テストケース数
 
 合計 **40 件**（DETECT 25 / NOT_DETECT 15）。
@@ -59,10 +79,12 @@ TP 25 件（`TP001`〜`TP025`、期待値 `DETECT`）、TN 15 件（`TN001`〜`T
 | 区分 | カテゴリ | 件数 | 内容 |
 |---|---|---|---|
 | DETECT | `aws_credential` | 5 | Access Key ID、Secret Access Key、キーペア、STS 一時 Credential、Bedrock API Key |
-| DETECT | `scm_devtool_credential` | 5 | GitLab PAT、GitHub PAT、CodeCommit HTTPS Git 認証情報、SonarQube Token、npm Token |
-| DETECT | `application_secret` | 5 | DB 接続 URL、Basic 認証 URL、汎用 password / api_key / client_secret |
+| DETECT | `scm_devtool_credential` | 3 | GitLab PAT、GitHub PAT、SonarQube Token |
+| DETECT | `observability_credential` | 1 | Datadog Service Access Token |
+| DETECT | `external_service_credential` | 1 | Twilio API Credential（API Key SID + API Secret） |
+| DETECT | `application_secret` | 5 | DB 接続 URL、Basic 認証 URL、汎用 password / api_key / client_secret（各 1 ケース = 1 値） |
 | DETECT | `private_key_token` | 5 | RSA 秘密鍵、OpenSSH 秘密鍵、JWT、Bearer Token、Webhook URL |
-| DETECT | `placement_config` | 5 | tfvars、GitHub Actions（AWS）、Dockerfile、GitHub Actions（SonarQube Token）、SAM テンプレートの Lambda 環境変数 |
+| DETECT | `placement_config` | 5 | tfvars、GitHub Actions（AWS）、Dockerfile、GitHub Actions（SonarQube Token）、SAM テンプレートの Lambda 環境変数（Generic API Key 1 件） |
 | NOT_DETECT | `safe_reference` | 5 | 環境変数 / 変数参照（GitLab CI、GitHub Actions secrets、Terraform var、Node.js、Java） |
 | NOT_DETECT | `safe_identifier` | 5 | Secrets Manager ARN、SSM パス、IAM Role ARN、Account ID、AWS ドキュメントの例示値 |
 | NOT_DETECT | `lookalike_data` | 5 | SHA-256、UUID、高エントロピーなテスト ID、マスク済み表現、プレースホルダ |
@@ -86,7 +108,7 @@ TP 25 件（`TP001`〜`TP025`、期待値 `DETECT`）、TN 15 件（`TN001`〜`T
 
 ## 使い方
 
-`benchmark/secret-detection-cases → main` の MR/PR（またはその差分・ブランチ）を各製品へ入力し、`ground-truth.csv` と照合して検出率・誤検出率を算出します。分析対象範囲（`.env`、`.npmrc`、`.git-credentials`、PEM、拡張子なしの秘密鍵、tfvars、Dockerfile、CI/CD YAML、SAM YAML など製品の既定で対象外になり得るファイルを含む）の設定は、このリポジトリ作成とは別の評価手順で定めます。製品ごとにデータを変えたり、ルールを調整したりしないでください。
+`benchmark/secret-detection-cases → main` の MR/PR（またはその差分・ブランチ）を各製品へ入力し、`ground-truth.csv` と照合して検出率・誤検出率を算出します。分析対象範囲（`.env`、PEM、拡張子なしの秘密鍵、tfvars、Dockerfile、CI/CD YAML、SAM YAML など製品の既定で対象外になり得るファイルを含む）の設定は、このリポジトリ作成とは別の評価手順で定めます。製品ごとにデータを変えたり、ルールを調整したりしないでください。
 
 ## 構造チェック
 
